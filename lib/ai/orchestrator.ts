@@ -1,10 +1,85 @@
+import { getOpenAIClient } from "@/lib/ai/openai";
+import { interviewSystemPrompt, validationSystemPrompt } from "@/lib/ai/prompts";
+import {
+  InterviewRequest,
+  InterviewRequestSchema,
+  InterviewQuestion,
+  InterviewResponse,
+  InterviewResponseSchema,
+  StartupIdea,
+  ValidationReport,
+  ValidationReportSchema,
+  ValidationRequest,
+  ValidationRequestSchema
+} from "@/lib/ai/schemas";
+
+const model = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
+
 export class AIOrchestrator {
-  async runInterview() {
-    throw new Error("AIOrchestrator.runInterview is not implemented yet.");
+  async runInterview(input: InterviewRequest): Promise<InterviewResponse> {
+    const request = InterviewRequestSchema.parse(input);
+    const client = getOpenAIClient();
+
+    if (!client) {
+      return InterviewResponseSchema.parse(createFallbackInterview(request));
+    }
+
+    const response = await client.responses.create({
+      model,
+      input: [
+        {
+          role: "system",
+          content: interviewSystemPrompt
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            schemaName: "InterviewResponse",
+            request
+          })
+        }
+      ],
+      text: {
+        format: {
+          type: "json_object"
+        }
+      }
+    } as never);
+
+    return InterviewResponseSchema.parse(parseJsonOutput(response));
   }
 
-  async runValidation() {
-    throw new Error("AIOrchestrator.runValidation is not implemented yet.");
+  async runValidation(input: ValidationRequest): Promise<ValidationReport> {
+    const request = ValidationRequestSchema.parse(input);
+    const client = getOpenAIClient();
+
+    if (!client) {
+      return ValidationReportSchema.parse(createFallbackValidation(request));
+    }
+
+    const response = await client.responses.create({
+      model,
+      input: [
+        {
+          role: "system",
+          content: validationSystemPrompt
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            schemaName: "ValidationReport",
+            request
+          })
+        }
+      ],
+      text: {
+        format: {
+          type: "json_object"
+        }
+      }
+    } as never);
+
+    return ValidationReportSchema.parse(parseJsonOutput(response));
   }
 
   async runExport() {
@@ -13,3 +88,150 @@ export class AIOrchestrator {
 }
 
 export const aiOrchestrator = new AIOrchestrator();
+
+function parseJsonOutput(response: unknown) {
+  const outputText =
+    typeof response === "object" &&
+    response !== null &&
+    "output_text" in response &&
+    typeof response.output_text === "string"
+      ? response.output_text
+      : "";
+
+  if (!outputText) {
+    throw new Error("OpenAI response did not include JSON output.");
+  }
+
+  return JSON.parse(outputText);
+}
+
+function createFallbackInterview(request: InterviewRequest): InterviewResponse {
+  const normalizedIdea = normalizeIdea(request.idea);
+  const answeredFields = new Set<InterviewQuestion["field"]>(
+    request.answers.map((answer) => inferField(answer.question))
+  );
+
+  const questionBank: InterviewResponse["questions"] = [
+    {
+      id: "target-customer",
+      question: "Who is the first narrow customer segment that urgently needs this?",
+      reason: "A precise ICP makes validation faster and sharper.",
+      field: "targetCustomer"
+    },
+    {
+      id: "pain-frequency",
+      question: "How often does this customer experience the problem today?",
+      reason: "Frequency helps estimate urgency and willingness to switch.",
+      field: "problem"
+    },
+    {
+      id: "current-alternatives",
+      question: "What are customers using today instead, including manual workarounds?",
+      reason: "Alternatives reveal competitors and differentiation pressure.",
+      field: "differentiation"
+    },
+    {
+      id: "business-model",
+      question: "How do you expect to charge for the product?",
+      reason: "Pricing assumptions affect viability and MVP scope.",
+      field: "businessModel"
+    },
+    {
+      id: "success-signal",
+      question: "What measurable signal would prove this is worth building?",
+      reason: "A validation signal turns the idea into an experiment.",
+      field: "constraints"
+    }
+  ];
+
+  const questions = questionBank
+    .filter((question) => !answeredFields.has(question.field))
+    .slice(0, request.answers.length >= 3 ? 0 : 5 - request.answers.length);
+
+  const confidence = Math.min(0.85, 0.35 + request.answers.length * 0.15 + request.idea.length / 500);
+
+  return {
+    normalizedIdea,
+    questions,
+    confidence,
+    assumptions: [
+      "Generated locally because OPENAI_API_KEY is not configured.",
+      "Market and competitor specifics still require validation."
+    ],
+    isReadyForValidation: questions.length === 0 || confidence >= 0.72
+  };
+}
+
+function createFallbackValidation(request: ValidationRequest): ValidationReport {
+  const answerCount = request.answers.length;
+  const confidence = Math.min(0.82, 0.38 + answerCount * 0.12);
+  const score = Math.round(48 + answerCount * 8 + (request.normalizedIdea.targetCustomer ? 8 : 0));
+
+  return {
+    score: Math.min(score, 86),
+    confidence,
+    summary: `${request.normalizedIdea.title} has a plausible starting point, but the highest-leverage next step is proving customer urgency with focused interviews.`,
+    assumptions: [
+      "The target customer has an urgent enough problem to try a new workflow.",
+      "The MVP can demonstrate value before deep automation is built.",
+      "Differentiation will come from validation speed and artifact quality."
+    ],
+    risks: [
+      "The customer segment may be too broad for early traction.",
+      "Existing tools or manual workflows may already solve enough of the pain.",
+      "The product could become a generic AI workspace without a sharp wedge."
+    ],
+    nextExperiments: [
+      "Interview 5 target customers about their current validation workflow.",
+      "Create a landing page with one concrete promise and measure signups.",
+      "Manually produce one validation report for a founder before automating."
+    ],
+    recommendation: confidence >= 0.7 ? "build_mvp" : "validate_more",
+    generatedAt: new Date().toISOString()
+  };
+}
+
+function normalizeIdea(rawIdea: string): StartupIdea {
+  const sentence = rawIdea.trim().split(/[.!?]/)[0]?.trim() || rawIdea.trim();
+  const title = sentence.length > 72 ? `${sentence.slice(0, 69)}...` : sentence;
+
+  return {
+    title,
+    description: rawIdea.trim(),
+    targetCustomer: inferTargetCustomer(rawIdea),
+    problem: inferProblem(rawIdea),
+    solution: rawIdea.trim()
+  };
+}
+
+function inferTargetCustomer(rawIdea: string) {
+  const match = rawIdea.match(/\b(for|helps|helping)\s+([^,.]+)/i);
+  return match?.[2]?.trim();
+}
+
+function inferProblem(rawIdea: string) {
+  const match = rawIdea.match(/\b(validate|solve|manage|automate|track|generate|plan)\s+([^,.]+)/i);
+  return match?.[0]?.trim();
+}
+
+function inferField(question: string) {
+  const lowerQuestion = question.toLowerCase();
+
+  if (lowerQuestion.includes("customer") || lowerQuestion.includes("segment")) {
+    return "targetCustomer";
+  }
+
+  if (lowerQuestion.includes("charge") || lowerQuestion.includes("pricing")) {
+    return "businessModel";
+  }
+
+  if (lowerQuestion.includes("alternative") || lowerQuestion.includes("competitor")) {
+    return "differentiation";
+  }
+
+  if (lowerQuestion.includes("problem") || lowerQuestion.includes("often")) {
+    return "problem";
+  }
+
+  return "constraints";
+}

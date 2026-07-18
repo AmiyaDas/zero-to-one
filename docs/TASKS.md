@@ -2,17 +2,17 @@
 # TASKS.md
 
 ## Phase 1
-- [ ] Project setup
+- [x] Project setup
 - [ ] Deploy to Vercel
-- [ ] Landing page
-- [ ] Design system
-- [ ] Idea input
+- [x] Landing page
+- [x] Design system
+- [x] Idea input
 
 ## Phase 2
-- [ ] Interview flow
-- [ ] AI orchestrator
-- [ ] Shared schemas
-- [ ] Validation API
+- [x] Interview flow
+- [x] AI orchestrator
+- [x] Shared schemas
+- [x] Validation API
 
 ## Phase 3
 Implement agents:
