@@ -1,5 +1,6 @@
 export * from "./business";
 export * from "./competitor";
+export * from "./context";
 export * from "./customer";
 export * from "./interview";
 export * from "./market";

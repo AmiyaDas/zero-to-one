@@ -16,31 +16,31 @@
 
 ## Phase 3
 Implement agents:
-- [ ] Interview
-- [ ] Market
-- [ ] Competitor
-- [ ] Customer
-- [ ] Business
-- [ ] Technical
-- [ ] UX
-- [ ] Risk
+- [x] Interview
+- [x] Market
+- [x] Competitor
+- [x] Customer
+- [x] Business
+- [x] Technical
+- [x] UX
+- [x] Risk
 
 ## Phase 4
 Dashboard
-- [ ] Overview
-- [ ] Scores
-- [ ] Competitors
-- [ ] MVP
-- [ ] Roadmap
-- [ ] Architecture
+- [x] Overview
+- [x] Scores
+- [x] Competitors
+- [x] MVP
+- [x] Roadmap
+- [x] Architecture
 
 ## Phase 5
 Artifacts
-- [ ] PRD
-- [ ] Roadmap
-- [ ] API Spec
-- [ ] DB Schema
-- [ ] Codex Prompt
+- [x] PRD
+- [x] Roadmap
+- [x] API Spec
+- [x] DB Schema
+- [x] Codex Prompt
 
 ## Phase 6
 Polish

@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { ValidationDashboard } from "@/components/dashboard/validation-dashboard";
 import type {
   InterviewAnswer,
   InterviewResponse,
@@ -215,23 +216,7 @@ export function InterviewFlow() {
       ) : null}
 
       {report ? (
-        <Card>
-          <CardHeader>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-              Validation API preview
-            </p>
-            <div className="flex items-end gap-3">
-              <span className="text-5xl font-semibold">{report.score}</span>
-              <span className="pb-2 text-muted-foreground">/ 100</span>
-            </div>
-            <p className="text-sm text-muted-foreground">{report.summary}</p>
-          </CardHeader>
-          <CardContent className="grid gap-4 md:grid-cols-3">
-            <ReportList title="Risks" items={report.risks} />
-            <ReportList title="Assumptions" items={report.assumptions} />
-            <ReportList title="Next Experiments" items={report.nextExperiments} />
-          </CardContent>
-        </Card>
+        <ValidationDashboard report={report} />
       ) : null}
     </div>
   );
@@ -252,17 +237,4 @@ function buildAnswers(
       answer: answersByQuestionId[question.id]?.trim() ?? ""
     }))
     .filter((answer) => answer.answer.length > 0);
-}
-
-function ReportList({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="rounded-2xl bg-secondary/50 p-4">
-      <h4 className="font-semibold">{title}</h4>
-      <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-        {items.map((item) => (
-          <li key={item}>• {item}</li>
-        ))}
-      </ul>
-    </div>
-  );
 }

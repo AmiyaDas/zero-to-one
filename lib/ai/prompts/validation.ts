@@ -12,4 +12,6 @@ Rules:
 - Surface assumptions instead of inventing facts.
 - Lower confidence when market/customer details are missing.
 - Recommend one of: validate_more, build_mvp, pivot.
+- Include market, competitor, customer, business, technical, UX, risk,
+  roadmap, and score breakdown sections matching the provided schema.
 `;
